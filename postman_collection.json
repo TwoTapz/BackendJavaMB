@@ -1,0 +1,580 @@
+{
+  "info": {
+    "name": "Cards Backend",
+    "description": "Run the requests top to bottom. Create Card saves cardId and cardVersion for the later requests. Each request has a Before request (Pre-request) script and an After response (Post-response) script. They log the request and response to the Postman Console and send an X-Request-Id header that matches the line in the server's logs/app.log.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "cardId",
+      "value": "1"
+    },
+    {
+      "key": "cardVersion",
+      "value": "0"
+    },
+    {
+      "key": "lastRequestId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Create card (INSERT)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.variables.replaceIn('{{$guid}}').substring(0, 8);",
+              "pm.request.headers.upsert({ key: 'X-Request-Id', value: requestId });",
+              "pm.collectionVariables.set('lastRequestId', requestId);",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '-';",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "console.log(`[REQUEST  ${requestId}] ${pm.request.method} ${url} body=${mask(raw.replace(/\\s+/g, ' '))}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.collectionVariables.get('lastRequestId');",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const text = pm.response.text() || '-';",
+              "console.log(`[RESPONSE ${requestId}] status=${pm.response.code} time=${pm.response.responseTime}ms body=${mask(text.replace(/\\s+/g, ' '))}`);",
+              "console.log(`           find this call in logs/app.log: findstr ${requestId} logs\\app.log`);",
+              "pm.test('server echoed the request ID (traceable in logs/app.log)', () => {",
+              "  pm.expect(pm.response.headers.get('X-Request-Id')).to.eql(requestId);",
+              "});",
+              "",
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('card number is masked', () => pm.expect(body.maskedNumber).to.match(/^\\*+\\d{4}$/));",
+              "pm.test('full number is not returned', () => pm.expect(body).to.not.have.property('cardNumber'));",
+              "pm.test('Location header points to the new card', () => pm.expect(pm.response.headers.get('Location')).to.include('/api/cards/' + body.id));",
+              "pm.collectionVariables.set('cardId', body.id);",
+              "pm.collectionVariables.set('cardVersion', body.version);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cardNumber\": \"4111111111111111\",\n  \"holderName\": \"Aziz Ubaydazrul\",\n  \"creditLimit\": 5000.00,\n  \"currency\": \"MYR\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/cards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cards"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. Get card (GET)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.variables.replaceIn('{{$guid}}').substring(0, 8);",
+              "pm.request.headers.upsert({ key: 'X-Request-Id', value: requestId });",
+              "pm.collectionVariables.set('lastRequestId', requestId);",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '-';",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "console.log(`[REQUEST  ${requestId}] ${pm.request.method} ${url} body=${mask(raw.replace(/\\s+/g, ' '))}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.collectionVariables.get('lastRequestId');",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const text = pm.response.text() || '-';",
+              "console.log(`[RESPONSE ${requestId}] status=${pm.response.code} time=${pm.response.responseTime}ms body=${mask(text.replace(/\\s+/g, ' '))}`);",
+              "console.log(`           find this call in logs/app.log: findstr ${requestId} logs\\app.log`);",
+              "pm.test('server echoed the request ID (traceable in logs/app.log)', () => {",
+              "  pm.expect(pm.response.headers.get('X-Request-Id')).to.eql(requestId);",
+              "});",
+              "",
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('has an id', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('cardId'))));",
+              "pm.test('response carries a request ID header', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.ok);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/cards/{{cardId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cards",
+            "{{cardId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. Update card (UPDATE)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.variables.replaceIn('{{$guid}}').substring(0, 8);",
+              "pm.request.headers.upsert({ key: 'X-Request-Id', value: requestId });",
+              "pm.collectionVariables.set('lastRequestId', requestId);",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '-';",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "console.log(`[REQUEST  ${requestId}] ${pm.request.method} ${url} body=${mask(raw.replace(/\\s+/g, ' '))}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.collectionVariables.get('lastRequestId');",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const text = pm.response.text() || '-';",
+              "console.log(`[RESPONSE ${requestId}] status=${pm.response.code} time=${pm.response.responseTime}ms body=${mask(text.replace(/\\s+/g, ' '))}`);",
+              "console.log(`           find this call in logs/app.log: findstr ${requestId} logs\\app.log`);",
+              "pm.test('server echoed the request ID (traceable in logs/app.log)', () => {",
+              "  pm.expect(pm.response.headers.get('X-Request-Id')).to.eql(requestId);",
+              "});",
+              "",
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('limit updated', () => pm.expect(Number(body.creditLimit)).to.eql(9000));",
+              "pm.test('version increased', () => pm.expect(body.version).to.be.above(Number(pm.collectionVariables.get('cardVersion'))));",
+              "pm.collectionVariables.set('cardVersion', body.version);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"holderName\": \"Aziz Ubaydazrul\",\n  \"creditLimit\": 9000.00,\n  \"currency\": \"MYR\",\n  \"status\": \"ACTIVE\",\n  \"version\": {{cardVersion}}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/cards/{{cardId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cards",
+            "{{cardId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. List cards, page 0 (GET with pagination)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.variables.replaceIn('{{$guid}}').substring(0, 8);",
+              "pm.request.headers.upsert({ key: 'X-Request-Id', value: requestId });",
+              "pm.collectionVariables.set('lastRequestId', requestId);",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '-';",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "console.log(`[REQUEST  ${requestId}] ${pm.request.method} ${url} body=${mask(raw.replace(/\\s+/g, ' '))}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.collectionVariables.get('lastRequestId');",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const text = pm.response.text() || '-';",
+              "console.log(`[RESPONSE ${requestId}] status=${pm.response.code} time=${pm.response.responseTime}ms body=${mask(text.replace(/\\s+/g, ' '))}`);",
+              "console.log(`           find this call in logs/app.log: findstr ${requestId} logs\\app.log`);",
+              "pm.test('server echoed the request ID (traceable in logs/app.log)', () => {",
+              "  pm.expect(pm.response.headers.get('X-Request-Id')).to.eql(requestId);",
+              "});",
+              "",
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('page size is 10', () => pm.expect(body.size).to.eql(10));",
+              "pm.test('at most 10 records', () => pm.expect(body.content.length).to.be.at.most(10));",
+              "pm.test('has paging metadata', () => { pm.expect(body).to.have.property('totalElements'); pm.expect(body).to.have.property('totalPages'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/cards?page=0",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cards"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "0"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. List cards, page 1 sorted by credit limit",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.variables.replaceIn('{{$guid}}').substring(0, 8);",
+              "pm.request.headers.upsert({ key: 'X-Request-Id', value: requestId });",
+              "pm.collectionVariables.set('lastRequestId', requestId);",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '-';",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "console.log(`[REQUEST  ${requestId}] ${pm.request.method} ${url} body=${mask(raw.replace(/\\s+/g, ' '))}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.collectionVariables.get('lastRequestId');",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const text = pm.response.text() || '-';",
+              "console.log(`[RESPONSE ${requestId}] status=${pm.response.code} time=${pm.response.responseTime}ms body=${mask(text.replace(/\\s+/g, ' '))}`);",
+              "console.log(`           find this call in logs/app.log: findstr ${requestId} logs\\app.log`);",
+              "pm.test('server echoed the request ID (traceable in logs/app.log)', () => {",
+              "  pm.expect(pm.response.headers.get('X-Request-Id')).to.eql(requestId);",
+              "});",
+              "",
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('page 1 requested', () => pm.expect(pm.response.json().page).to.eql(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/cards?page=1&sortBy=creditLimit&direction=desc",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cards"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "sortBy",
+              "value": "creditLimit"
+            },
+            {
+              "key": "direction",
+              "value": "desc"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. Card limit in another currency (calls third-party API)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.variables.replaceIn('{{$guid}}').substring(0, 8);",
+              "pm.request.headers.upsert({ key: 'X-Request-Id', value: requestId });",
+              "pm.collectionVariables.set('lastRequestId', requestId);",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '-';",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "console.log(`[REQUEST  ${requestId}] ${pm.request.method} ${url} body=${mask(raw.replace(/\\s+/g, ' '))}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.collectionVariables.get('lastRequestId');",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const text = pm.response.text() || '-';",
+              "console.log(`[RESPONSE ${requestId}] status=${pm.response.code} time=${pm.response.responseTime}ms body=${mask(text.replace(/\\s+/g, ' '))}`);",
+              "console.log(`           find this call in logs/app.log: findstr ${requestId} logs\\app.log`);",
+              "pm.test('server echoed the request ID (traceable in logs/app.log)', () => {",
+              "  pm.expect(pm.response.headers.get('X-Request-Id')).to.eql(requestId);",
+              "});",
+              "",
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('converted using a rate', () => pm.expect(Number(body.rate)).to.be.above(0));",
+              "pm.test('rate source is LIVE or CACHED', () => pm.expect(['LIVE', 'CACHED']).to.include(body.rateSource));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/cards/{{cardId}}/limit-in?currency=USD",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cards",
+            "{{cardId}}",
+            "limit-in"
+          ],
+          "query": [
+            {
+              "key": "currency",
+              "value": "USD"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "7. Error: invalid input (400)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.variables.replaceIn('{{$guid}}').substring(0, 8);",
+              "pm.request.headers.upsert({ key: 'X-Request-Id', value: requestId });",
+              "pm.collectionVariables.set('lastRequestId', requestId);",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '-';",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "console.log(`[REQUEST  ${requestId}] ${pm.request.method} ${url} body=${mask(raw.replace(/\\s+/g, ' '))}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.collectionVariables.get('lastRequestId');",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const text = pm.response.text() || '-';",
+              "console.log(`[RESPONSE ${requestId}] status=${pm.response.code} time=${pm.response.responseTime}ms body=${mask(text.replace(/\\s+/g, ' '))}`);",
+              "console.log(`           find this call in logs/app.log: findstr ${requestId} logs\\app.log`);",
+              "pm.test('server echoed the request ID (traceable in logs/app.log)', () => {",
+              "  pm.expect(pm.response.headers.get('X-Request-Id')).to.eql(requestId);",
+              "});",
+              "",
+              "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('lists the invalid fields', () => pm.expect(pm.response.json().errors).to.have.property('cardNumber'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cardNumber\": \"12\",\n  \"holderName\": \"\",\n  \"creditLimit\": -1,\n  \"currency\": \"my\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/cards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cards"
+          ]
+        }
+      }
+    },
+    {
+      "name": "8. Error: card not found (404)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.variables.replaceIn('{{$guid}}').substring(0, 8);",
+              "pm.request.headers.upsert({ key: 'X-Request-Id', value: requestId });",
+              "pm.collectionVariables.set('lastRequestId', requestId);",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '-';",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "console.log(`[REQUEST  ${requestId}] ${pm.request.method} ${url} body=${mask(raw.replace(/\\s+/g, ' '))}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.collectionVariables.get('lastRequestId');",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const text = pm.response.text() || '-';",
+              "console.log(`[RESPONSE ${requestId}] status=${pm.response.code} time=${pm.response.responseTime}ms body=${mask(text.replace(/\\s+/g, ' '))}`);",
+              "console.log(`           find this call in logs/app.log: findstr ${requestId} logs\\app.log`);",
+              "pm.test('server echoed the request ID (traceable in logs/app.log)', () => {",
+              "  pm.expect(pm.response.headers.get('X-Request-Id')).to.eql(requestId);",
+              "});",
+              "",
+              "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+              "pm.test('problem body has a detail', () => pm.expect(pm.response.json().detail).to.include('was not found'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/cards/999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cards",
+            "999999"
+          ]
+        }
+      }
+    },
+    {
+      "name": "9. Error: stale version (409)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.variables.replaceIn('{{$guid}}').substring(0, 8);",
+              "pm.request.headers.upsert({ key: 'X-Request-Id', value: requestId });",
+              "pm.collectionVariables.set('lastRequestId', requestId);",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '-';",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "console.log(`[REQUEST  ${requestId}] ${pm.request.method} ${url} body=${mask(raw.replace(/\\s+/g, ' '))}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const requestId = pm.collectionVariables.get('lastRequestId');",
+              "const mask = (text) => text.replace(/\\b(\\d{9,15})(\\d{4})\\b/g, (m, head, tail) => '*'.repeat(head.length) + tail);",
+              "const text = pm.response.text() || '-';",
+              "console.log(`[RESPONSE ${requestId}] status=${pm.response.code} time=${pm.response.responseTime}ms body=${mask(text.replace(/\\s+/g, ' '))}`);",
+              "console.log(`           find this call in logs/app.log: findstr ${requestId} logs\\app.log`);",
+              "pm.test('server echoed the request ID (traceable in logs/app.log)', () => {",
+              "  pm.expect(pm.response.headers.get('X-Request-Id')).to.eql(requestId);",
+              "});",
+              "",
+              "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"holderName\": \"Aziz Ubaydazrul\",\n  \"creditLimit\": 1.00,\n  \"currency\": \"MYR\",\n  \"status\": \"ACTIVE\",\n  \"version\": 9999\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/cards/{{cardId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "cards",
+            "{{cardId}}"
+          ]
+        }
+      }
+    }
+  ]
+}

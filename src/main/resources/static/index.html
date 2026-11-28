@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cards Console</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --surface: #ffffff; --fg: #17212b; --muted: #5b6b7a; --line: #d9e0e6;
+    --accent: #0b6e8a; --accent-fg: #ffffff; --danger: #b3261e; --danger-bg: #fbe9e7;
+    --ok: #1d7a45; --ok-bg: #e3f4ea; --warn: #8a5a00; --warn-bg: #fbefd9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10171d; --surface: #18222b; --fg: #e6edf2; --muted: #9aabb8; --line: #2b3a47;
+      --accent: #4fc1de; --accent-fg: #06222b; --danger: #ff8a80; --danger-bg: #3b1d1b;
+      --ok: #5cc98a; --ok-bg: #16301f; --warn: #f0b457; --warn-bg: #3a2d12;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 16px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+  h1 { margin: 0; font-size: 1.4rem; }
+  .sub { color: var(--muted); }
+  .sub a { color: var(--accent); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .bar .grow { flex: 1; }
+  label { color: var(--muted); font-size: .85rem; }
+  select, input { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; min-width: 0; }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 7px 12px; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+  button.small { padding: 3px 9px; font-size: .85rem; }
+  .tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.mono { font-family: ui-monospace, Consolas, monospace; }
+  td.actions { display: flex; gap: 6px; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: .78rem; font-weight: 600; }
+  .pill.ACTIVE { background: var(--ok-bg); color: var(--ok); }
+  .pill.BLOCKED { background: var(--warn-bg); color: var(--warn); }
+  .pill.CLOSED { background: var(--line); color: var(--muted); }
+  .pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .notice { padding: 10px 12px; border-radius: 6px; background: var(--danger-bg); color: var(--danger); }
+  .notice ul { margin: 4px 0 0; padding-left: 18px; }
+  .notice.good { background: var(--ok-bg); color: var(--ok); }
+  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); padding: 20px; width: min(440px, calc(100vw - 32px)); }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  .field { display: grid; gap: 4px; margin-bottom: 12px; }
+  .field input, .field select { width: 100%; }
+  .field small { color: var(--muted); }
+  .field .err { color: var(--danger); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 12px; }
+  dt { color: var(--muted); } dd { margin: 0; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Cards Console</h1>
+    <span class="sub">Calls the API at <code>/api/cards</code> &middot; <a href="/swagger-ui.html">Swagger UI</a></span>
+  </header>
+
+  <div class="bar">
+    <button class="primary" id="newBtn" type="button">New card</button>
+    <span class="grow"></span>
+    <label for="sortBy">Sort by</label>
+    <select id="sortBy">
+      <option value="id">ID</option>
+      <option value="holderName">Holder</option>
+      <option value="creditLimit">Credit limit</option>
+      <option value="createdAt">Created</option>
+    </select>
+    <select id="direction" aria-label="Sort direction">
+      <option value="asc">Ascending</option>
+      <option value="desc">Descending</option>
+    </select>
+  </div>
+
+  <div id="message" role="status" hidden></div>
+
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Card</th><th>Holder</th><th class="num">Credit limit</th><th>Status</th><th>Updated</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>No cards yet. Choose "New card" to add one.</div>
+  </div>
+
+  <div class="pager">
+    <span id="pageInfo" class="sub"></span>
+    <span class="bar">
+      <button id="prev" type="button">Previous</button>
+      <button id="next" type="button">Next</button>
+    </span>
+  </div>
+</main>
+
+<dialog id="formDialog">
+  <form id="cardForm" method="dialog" novalidate>
+    <h2 id="formTitle">New card</h2>
+    <div id="formError" class="notice" hidden></div>
+    <div class="field" id="numberField">
+      <label for="cardNumber">Card number</label>
+      <input id="cardNumber" inputmode="numeric" autocomplete="off" placeholder="4111111111111111">
+      <small>13 to 19 digits. Only the last 4 are kept.</small>
+      <span class="err" data-for="cardNumber"></span>
+    </div>
+    <div class="field">
+      <label for="holderName">Holder name</label>
+      <input id="holderName" maxlength="100" autocomplete="off">
+      <span class="err" data-for="holderName"></span>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="creditLimit">Credit limit</label>
+        <input id="creditLimit" inputmode="decimal" placeholder="5000.00">
+        <span class="err" data-for="creditLimit"></span>
+      </div>
+      <div class="field">
+        <label for="currency">Currency</label>
+        <input id="currency" maxlength="3" placeholder="MYR">
+        <span class="err" data-for="currency"></span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status">
+        <option>ACTIVE</option><option>BLOCKED</option><option>CLOSED</option>
+      </select>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="cancelForm">Cancel</button>
+      <button type="submit" class="primary" id="saveBtn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="convertDialog">
+  <h2>Credit limit in another currency</h2>
+  <p class="sub" id="convertCard"></p>
+  <div class="bar" style="margin-bottom:12px">
+    <label for="targetCurrency">Convert to</label>
+    <input id="targetCurrency" maxlength="3" value="USD" style="width:80px">
+    <button type="button" class="primary" id="convertBtn">Convert</button>
+  </div>
+  <div id="convertError" class="notice" hidden></div>
+  <dl id="convertResult" hidden></dl>
+  <div class="dialog-actions"><button type="button" id="closeConvert">Close</button></div>
+</dialog>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { page: 0, editing: null, convertId: null };
+  const money = (value, currency) =>
+    new Intl.NumberFormat(undefined, { style: "currency", currency }).format(value);
+
+  async function api(path, options = {}) {
+    const response = await fetch(path, {
+      headers: options.body ? { "Content-Type": "application/json" } : {},
+      ...options,
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      const error = new Error((body && body.detail) || "Request failed (" + response.status + ").");
+      error.fields = (body && body.errors) || {};
+      throw error;
+    }
+    return body;
+  }
+
+  function showMessage(text, good) {
+    const box = $("message");
+    box.textContent = text;
+    box.className = "notice" + (good ? " good" : "");
+    box.hidden = !text;
+  }
+
+  function cell(text, className) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    if (className) td.className = className;
+    return td;
+  }
+
+  function button(label, onClick) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "small";
+    b.textContent = label;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  async function load() {
+    try {
+      const query = new URLSearchParams({
+        page: state.page, sortBy: $("sortBy").value, direction: $("direction").value,
+      });
+      const data = await api("/api/cards?" + query);
+      render(data);
+    } catch (error) {
+      showMessage(error.message);
+    }
+  }
+
+  function render(data) {
+    const body = $("rows");
+    body.replaceChildren();
+    data.content.forEach((card) => {
+      const tr = document.createElement("tr");
+      tr.append(cell(card.id), cell(card.maskedNumber, "mono"), cell(card.holderName),
+        cell(money(card.creditLimit, card.currency), "num"));
+      const status = document.createElement("td");
+      const pill = document.createElement("span");
+      pill.className = "pill " + card.status;
+      pill.textContent = card.status;
+      status.append(pill);
+      tr.append(status, cell(new Date(card.updatedAt).toLocaleString()));
+      const actions = document.createElement("td");
+      actions.className = "actions";
+      actions.append(button("Edit", () => openForm(card)), button("Convert", () => openConvert(card)));
+      tr.append(actions);
+      body.append(tr);
+    });
+    $("empty").hidden = data.content.length > 0;
+    const lastPage = Math.max(data.totalPages - 1, 0);
+    $("pageInfo").textContent = data.totalElements === 0
+      ? "0 cards"
+      : "Page " + (data.page + 1) + " of " + data.totalPages + " · " + data.totalElements + " cards · 10 per page";
+    $("prev").disabled = data.page <= 0;
+    $("next").disabled = data.page >= lastPage;
+  }
+
+  function clearErrors() {
+    $("formError").hidden = true;
+    document.querySelectorAll(".err").forEach((el) => (el.textContent = ""));
+  }
+
+  function openForm(card) {
+    clearErrors();
+    state.editing = card || null;
+    $("formTitle").textContent = card ? "Edit card " + card.id : "New card";
+    $("numberField").hidden = !!card;
+    $("cardNumber").value = "";
+    $("holderName").value = card ? card.holderName : "";
+    $("creditLimit").value = card ? card.creditLimit : "";
+    $("currency").value = card ? card.currency : "MYR";
+    $("status").value = card ? card.status : "ACTIVE";
+    $("formDialog").showModal();
+    (card ? $("holderName") : $("cardNumber")).focus();
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    clearErrors();
+    const editing = state.editing;
+    const common = {
+      holderName: $("holderName").value.trim(),
+      creditLimit: $("creditLimit").value === "" ? null : Number($("creditLimit").value),
+      currency: $("currency").value.trim().toUpperCase(),
+      status: $("status").value,
+    };
+    $("saveBtn").disabled = true;
+    try {
+      if (editing) {
+        await api("/api/cards/" + editing.id, {
+          method: "PUT", body: JSON.stringify({ ...common, version: editing.version }),
+        });
+        showMessage("Card " + editing.id + " updated.", true);
+      } else {
+        const created = await api("/api/cards", {
+          method: "POST", body: JSON.stringify({ ...common, cardNumber: $("cardNumber").value.trim() }),
+        });
+        showMessage("Card " + created.id + " created.", true);
+      }
+      $("formDialog").close();
+      await load();
+    } catch (error) {
+      const fields = Object.entries(error.fields || {});
+      if (fields.length) {
+        fields.forEach(([name, text]) => {
+          const slot = document.querySelector('[data-for="' + name + '"]');
+          if (slot) slot.textContent = text;
+        });
+      } else {
+        $("formError").textContent = error.message;
+        $("formError").hidden = false;
+      }
+    } finally {
+      $("saveBtn").disabled = false;
+    }
+  }
+
+  function openConvert(card) {
+    state.convertId = card.id;
+    $("convertCard").textContent = card.maskedNumber + " · " + money(card.creditLimit, card.currency);
+    $("convertError").hidden = true;
+    $("convertResult").hidden = true;
+    $("convertDialog").showModal();
+  }
+
+  async function convert() {
+    const result = $("convertResult");
+    $("convertError").hidden = true;
+    result.hidden = true;
+    $("convertBtn").disabled = true;
+    try {
+      const data = await api("/api/cards/" + state.convertId + "/limit-in?currency=" +
+        encodeURIComponent($("targetCurrency").value.trim()));
+      const rows = [
+        ["Original", money(data.creditLimit, data.fromCurrency)],
+        ["Converted", money(data.convertedLimit, data.toCurrency)],
+        ["Rate", "1 " + data.fromCurrency + " = " + data.rate + " " + data.toCurrency],
+        ["Rate source", data.rateSource === "CACHED" ? "Last known rate (the rate service did not answer)" : "Live"],
+      ];
+      result.replaceChildren();
+      rows.forEach(([name, value]) => {
+        const dt = document.createElement("dt"); dt.textContent = name;
+        const dd = document.createElement("dd"); dd.textContent = value;
+        result.append(dt, dd);
+      });
+      result.hidden = false;
+    } catch (error) {
+      $("convertError").textContent = error.message;
+      $("convertError").hidden = false;
+    } finally {
+      $("convertBtn").disabled = false;
+    }
+  }
+
+  $("newBtn").addEventListener("click", () => openForm(null));
+  $("cancelForm").addEventListener("click", () => $("formDialog").close());
+  $("cardForm").addEventListener("submit", save);
+  $("closeConvert").addEventListener("click", () => $("convertDialog").close());
+  $("convertBtn").addEventListener("click", convert);
+  $("prev").addEventListener("click", () => { state.page = Math.max(state.page - 1, 0); load(); });
+  $("next").addEventListener("click", () => { state.page += 1; load(); });
+  ["sortBy", "direction"].forEach((id) =>
+    $(id).addEventListener("change", () => { state.page = 0; load(); }));
+
+  load();
+})();
+</script>
+</body>
+</html>
