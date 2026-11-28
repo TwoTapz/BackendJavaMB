@@ -21,6 +21,7 @@ The fastest way to run it needs only Docker. It starts the API and a SQL Server 
    ```
    docker compose --profile with-db up --build
    ```
+   The SQL Server container is also reachable from your machine on port 1434 (not 1433, so it does not clash with a local SQL Server).
 4. Open http://localhost:8080/ (small demo page) or http://localhost:8080/swagger-ui.html (API docs). To use Postman, import [`postman_collection.json`](postman_collection.json).
 
 To use your own local SQL Server instead, see [Run on your machine](#run-on-your-machine).
